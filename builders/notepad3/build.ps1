@@ -467,9 +467,9 @@ if (-not $SkipCompile) {
 
 ## 文件关联（仅注册为候选，不改默认）
 
-- 安装向导中可选：纯文本类（``.txt .log .ini .md .json .xml .yml .yaml .csv``）默认勾选；``.bat`` / ``.cmd``、``.ps1`` 默认不勾选
-- 勾选后仅把 Notepad3 注册进对应扩展名的「打开方式」候选列表（``OpenWithProgids`` + ``RegisteredApplications`` 能力声明），**不会**修改系统默认程序、``UserChoice``、``.txt`` 默认 ProgID 或 ``notepad.exe``
-- Windows 10/11 的默认程序由 ``UserChoice`` 哈希保护（Win11 另有 UCPD 驱动拦截），任何第三方安装器都无法可靠地静默设默认，因此本包只做"注册为候选 + 安装完成后跳转系统「默认应用」设置页"，由用户手动确认一次
+- 安装向导中可选：纯文本类（``.txt .log .ini .md .json .xml .yml .yaml .toml .csv``）默认勾选；``.bat`` / ``.cmd``、``.ps1`` 不提供关联项
+- 勾选后仅把 Notepad3 注册进对应扩展名的「打开方式」候选列表（``Applications\Notepad3.exe`` + ``SupportedTypes`` + ``OpenWithProgids``），**不会**修改系统默认程序、``UserChoice``、``.txt`` 默认 ProgID 或 ``notepad.exe``
+- 安装器不跳转任何设置页，也不声明 ``RegisteredApplications`` 能力：需要默认打开时由用户自己在文件上「打开方式 → 选择其他应用」里选一次 Notepad3
 - 卸载时只删除本包写入的注册项；原本指向 Notepad3 的扩展名会悬空，系统会提示重新选择默认程序——这是 Windows 的机制，安装器无法还原卸载前的默认程序
 
 ## 校验

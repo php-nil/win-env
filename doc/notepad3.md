@@ -5,7 +5,7 @@
 | 文件 | 作用 |
 | --- | --- |
 | `build.ps1` | 构建脚本：版本发现 → 下载 → 摘要校验 → 解压 → 语言裁剪 → 冒烟测试 → 编译安装包 → 输出元数据与发布说明 |
-| `setup.iss` | Inno Setup 6 安装器脚本（默认目录、PATH、快捷方式、"打开方式"注册、跳转默认应用设置页） |
+| `setup.iss` | Inno Setup 6 安装器脚本（默认目录、PATH、快捷方式、「打开方式」候选注册） |
 | `Languages/ChineseSimplified.isl` | 安装向导简体中文语言包（官方 Inno Setup 安装包不含此文件，必须随仓库携带） |
 | `setup.ico` | 安装器图标（从官方 `Notepad3.exe` 图标资源组提取，16/32/48/64/128/256 px 共 6 帧） |
 
@@ -58,16 +58,15 @@
 | --- | --- |
 | 勾选 | `.txt` `.log` `.ini` `.md` `.json` `.xml` `.yml` `.yaml` `.toml` `.csv` |
 
-`.bat` / `.cmd` / `.ps1` 不提供关联任务，`SupportedTypes`、`OpenWithProgids`、`FileAssociations` 中也没有对应条目（任务列表与注册表均不出现）。
+`.bat` / `.cmd` / `.ps1` 不提供关联任务，`SupportedTypes`、`OpenWithProgids` 中也没有对应条目（任务列表与注册表均不出现）。
 
 全部取消勾选时不写入任何关联注册项。勾选后写入的是（全部机器级 `HKLM`）：
 
 - `HKLM\Software\Classes\Applications\Notepad3.exe`：`FriendlyAppName`、`DefaultIcon`、`shell\open\command`；
-  该键同时作为 ProgID（`Applications\Notepad3.exe`）被下面的能力声明引用。
-- `HKLM\Software\Classes\Applications\Notepad3.exe\SupportedTypes`：所选扩展名各一个值。
+- `HKLM\Software\Classes\Applications\Notepad3.exe\SupportedTypes`：所选扩展名各一个值；
 - `HKLM\Software\Classes\.<ext>\OpenWithProgids`：值名 `Applications\Notepad3.exe`，类型 `REG_NONE`（Inno 里写作 `ValueType: none`）。
-- `HKLM\Software\RegisteredApplications`：值 `Notepad3` = `Software\win-env\Notepad3\Capabilities`。
-- `HKLM\Software\win-env\Notepad3\Capabilities`：`ApplicationName` / `ApplicationDescription` / `ApplicationIcon` + `FileAssociations\<ext>` → `Applications\Notepad3.exe`。
+
+这三处就是 Explorer「打开方式」候选列表的全部来源。安装器**不写** `HKLM\Software\RegisteredApplications` 及其 `Capabilities` 子树，也不跳转「默认应用」设置页：那些只服务于"设为默认"，本包不提供该流程。
 
 写入关联后调用 `SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, 0, 0)` 让"打开方式"菜单立即刷新（未勾选任何扩展名则跳过）。
 
@@ -75,8 +74,7 @@
 
 Windows 10 起，用户的默认程序由 `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.<ext>\UserChoice` 决定，其 `ProgId` 值由一个与用户 SID、扩展名、ProgID、时间戳绑定的哈希保护；直接写入会被系统判定为篡改并重置。Windows 11 更在此之上有 **UCPD**（User Choice Protection Driver）拦截对 `UserChoice` 的写入。因此任何第三方安装器都无法可靠地"静默设默认"，本包**不做**这种尝试。
 
-替代做法：安装完成后（且勾选了关联任务时）用 `[Run]` 打开系统设置页
-`ms-settings:defaultapps?registeredAppMachine=Notepad3`，由用户点一次把 Notepad3 设为首选。该条目带 `runasoriginaluser`，因为提权进程直接起 `ms-settings:` 协议不可靠；同时带 `postinstall`，用户可在最后一页取消。
+替代做法：安装器**不做任何默认程序相关的引导**——不跳转设置页、不声明 `RegisteredApplications` 能力。需要把 Notepad3 设为某个扩展名的默认程序时，由用户在文件上右键「打开方式 → 选择其他应用」手动选一次，或在「默认应用」页按扩展名自行挑选。目标是"能在打开方式里选到它就够了"。
 
 **卸载后关联悬空是系统机制**：卸载只删除本包写入的键；此前被用户选为默认的扩展名，其 `UserChoice` 仍指向已被删除的 `Applications\Notepad3.exe`，双击文件时系统会提示"选择打开方式"。安装器无法把默认程序"还原"成卸载前的状态（原默认程序从未被记录），这是 Windows 的设计，不是本安装器的缺陷。
 
@@ -136,7 +134,7 @@ ISCC 查找顺序：`ISCC` 环境变量 → `C:\Program Files (x86)\Inno Setup 6
 ## 6. 设计约定
 
 - **绝对不碰 `notepad.exe`**：不写 IFEO（`Image File Execution Options`）、不重命名/替换 `System32\notepad.exe`、不卸载 Win11 商店记事本、不改 `HKCR\.txt` 默认 ProgID 或 `txtfile`，连可选任务也不提供。原因：这类"劫持系统记事本"的做法属于对操作系统的侵入式改写，会在系统更新、签名校验、卸载残留等环节留下难以撤销的副作用，且与"注册为候选、由用户选择默认程序"的定位冲突。
-- **不静默设默认**：`UserChoice` 哈希保护 + Win11 UCPD 决定了第三方无法可靠设默认（见 §3.2）；安装器只做"注册候选 + 跳转设置页"。
+- **不静默设默认，也不引导设默认**：`UserChoice` 哈希保护 + Win11 UCPD 决定了第三方无法可靠设默认（见 §3.2）；安装器只做"注册进「打开方式」候选"，不跳转设置页、不写 `RegisteredApplications`。
 - **不硬编码版本**：运行时从官方 Releases API 解析；空结果即报错，不猜 URL。显式版本也走 `/releases/tags/RELEASE_<version>` 拿资产元数据，资产缺失即报错并列出可用资产名。
 - **摘要强制校验**：只信 Release 的 `digest` 字段；不匹配即删除缓存文件并 throw。缺失 digest 直接拒绝构建。
 - 暂存目录（`build/stage/notepad3`）根目录即安装后的 `C:\pf\Notepad3`；安装器只负责原样释放 + PATH 改写 + 快捷方式 + 关联注册。

@@ -79,9 +79,6 @@ Name: "assoc_yml";  Description: ".yml";           GroupDescription: "将 Notepa
 Name: "assoc_yaml"; Description: ".yaml";          GroupDescription: "将 Notepad3 加入以下文件类型的「打开方式」列表（不会改变默认程序）:"
 Name: "assoc_toml"; Description: ".toml";          GroupDescription: "将 Notepad3 加入以下文件类型的「打开方式」列表（不会改变默认程序）:"
 Name: "assoc_csv";  Description: ".csv";           GroupDescription: "将 Notepad3 加入以下文件类型的「打开方式」列表（不会改变默认程序）:"
-; Offers the Default Apps settings page after install; the association cannot
-; be made default silently (UserChoice hash + Windows 11 UCPD).
-Name: "opendefaultapps"; Description: "安装完成后打开 Windows「默认应用」设置页，由我手动确认一次设为默认"; GroupDescription: "安装完成后:"
 
 [Files]
 ; The staging tree is the official portable zip (already trimmed to en-GB
@@ -104,8 +101,8 @@ Name: "{commondesktop}\Notepad3"; Filename: "{app}\Notepad3.exe"; WorkingDir: "{
 
 [Registry]
 ; ---- Application registration --------------------------------------------
-; Applications\Notepad3.exe doubles as the ProgID referenced by the
-; capabilities below (the same identity Explorer's "Open with" uses).
+; Applications\Notepad3.exe is the identity Explorer's "Open with" list uses.
+; Nothing here touches the default program (see doc/notepad3.md §3.1).
 Root: HKLM; Subkey: "SOFTWARE\Classes\Applications\Notepad3.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Notepad3"; Tasks: {#AssocTasks}; Flags: uninsdeletekey
 Root: HKLM; Subkey: "SOFTWARE\Classes\Applications\Notepad3.exe"; ValueType: string; ValueName: "DefaultIcon"; ValueData: "{app}\Notepad3.exe,0"; Tasks: {#AssocTasks}
 Root: HKLM; Subkey: "SOFTWARE\Classes\Applications\Notepad3.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Notepad3.exe"" ""%1"""; Tasks: {#AssocTasks}
@@ -137,33 +134,11 @@ Root: HKLM; Subkey: "SOFTWARE\Classes\.yaml\OpenWithProgids"; ValueType: none; V
 Root: HKLM; Subkey: "SOFTWARE\Classes\.toml\OpenWithProgids"; ValueType: none; ValueName: "Applications\Notepad3.exe"; Tasks: assoc_toml; Flags: uninsdeletevalue
 Root: HKLM; Subkey: "SOFTWARE\Classes\.csv\OpenWithProgids";  ValueType: none; ValueName: "Applications\Notepad3.exe"; Tasks: assoc_csv;  Flags: uninsdeletevalue
 
-; ---- Default Apps registration (machine-wide capability declaration) -----
-; The value name below must stay "Notepad3": the ms-settings deep link uses
-; it as registeredAppMachine=<value>.
-Root: HKLM; Subkey: "SOFTWARE\RegisteredApplications"; ValueType: string; ValueName: "Notepad3"; ValueData: "Software\win-env\Notepad3\Capabilities"; Tasks: {#AssocTasks}; Flags: uninsdeletevalue
-Root: HKLM; Subkey: "SOFTWARE\win-env\Notepad3\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Notepad3"; Tasks: {#AssocTasks}; Flags: uninsdeletekey
-Root: HKLM; Subkey: "SOFTWARE\win-env\Notepad3\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Notepad3 文本编辑器（win-env 打包）"; Tasks: {#AssocTasks}
-Root: HKLM; Subkey: "SOFTWARE\win-env\Notepad3\Capabilities"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: "{app}\Notepad3.exe,0"; Tasks: {#AssocTasks}
-Root: HKLM; Subkey: "SOFTWARE\win-env\Notepad3\Capabilities\FileAssociations"; ValueType: string; ValueName: ".txt";  ValueData: "Applications\Notepad3.exe"; Tasks: assoc_txt;  Flags: uninsdeletevalue
-Root: HKLM; Subkey: "SOFTWARE\win-env\Notepad3\Capabilities\FileAssociations"; ValueType: string; ValueName: ".log";  ValueData: "Applications\Notepad3.exe"; Tasks: assoc_log;  Flags: uninsdeletevalue
-Root: HKLM; Subkey: "SOFTWARE\win-env\Notepad3\Capabilities\FileAssociations"; ValueType: string; ValueName: ".ini";  ValueData: "Applications\Notepad3.exe"; Tasks: assoc_ini;  Flags: uninsdeletevalue
-Root: HKLM; Subkey: "SOFTWARE\win-env\Notepad3\Capabilities\FileAssociations"; ValueType: string; ValueName: ".md";   ValueData: "Applications\Notepad3.exe"; Tasks: assoc_md;   Flags: uninsdeletevalue
-Root: HKLM; Subkey: "SOFTWARE\win-env\Notepad3\Capabilities\FileAssociations"; ValueType: string; ValueName: ".json"; ValueData: "Applications\Notepad3.exe"; Tasks: assoc_json; Flags: uninsdeletevalue
-Root: HKLM; Subkey: "SOFTWARE\win-env\Notepad3\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xml";  ValueData: "Applications\Notepad3.exe"; Tasks: assoc_xml;  Flags: uninsdeletevalue
-Root: HKLM; Subkey: "SOFTWARE\win-env\Notepad3\Capabilities\FileAssociations"; ValueType: string; ValueName: ".yml";  ValueData: "Applications\Notepad3.exe"; Tasks: assoc_yml;  Flags: uninsdeletevalue
-Root: HKLM; Subkey: "SOFTWARE\win-env\Notepad3\Capabilities\FileAssociations"; ValueType: string; ValueName: ".yaml"; ValueData: "Applications\Notepad3.exe"; Tasks: assoc_yaml; Flags: uninsdeletevalue
-Root: HKLM; Subkey: "SOFTWARE\win-env\Notepad3\Capabilities\FileAssociations"; ValueType: string; ValueName: ".toml"; ValueData: "Applications\Notepad3.exe"; Tasks: assoc_toml; Flags: uninsdeletevalue
-Root: HKLM; Subkey: "SOFTWARE\win-env\Notepad3\Capabilities\FileAssociations"; ValueType: string; ValueName: ".csv";  ValueData: "Applications\Notepad3.exe"; Tasks: assoc_csv;  Flags: uninsdeletevalue
-
 ; Deliberately NOT touched anywhere in this script: HKCU\...\UserChoice, the
 ; default value of HKCR\.<ext>, txtfile, and Applications\notepad.exe / IFEO.
-
-[Run]
-; Opens the per-machine Default Apps page for this registration (the deep link
-; takes the RegisteredApplications value name). runasoriginaluser is required:
-; the elevated installer process cannot reliably hand an ms-settings: URI to
-; the interactive shell.
-Filename: "ms-settings:defaultapps?registeredAppMachine=Notepad3"; Description: "打开 Windows「默认应用」设置页，手动将 Notepad3 设为默认文本编辑器"; Flags: shellexec postinstall nowait skipifsilent runasoriginaluser; Tasks: opendefaultapps; Check: AnyAssocTaskSelected
+; RegisteredApplications\Capabilities is also deliberately omitted: it only
+; feeds the Windows "Default apps" page, while the "Open with" list is driven
+; entirely by Applications\Notepad3.exe + SupportedTypes + OpenWithProgids.
 
 [Code]
 const
