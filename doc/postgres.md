@@ -15,9 +15,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| 产物文件 | `postgres-<version>-setup-x64.exe`（约 27.5 MiB，LZMA2 固实压缩 + 128 MB 字典，2026-10 实测 18.6；裁剪前约 344 MB 的官方 zip 经裁剪后约 170 MB 暂存树压到该体积） |
+| 产物文件 | `postgres-<version>-setup-x64.exe`（约 28.4 MiB，LZMA2 固实压缩 + 128 MB 字典，2026-12 实测 19.0；裁剪前约 344 MB 的官方 zip（18.x 实测）经裁剪后约 170 MB 暂存树压到该体积） |
 | 附带文件 | `*.exe.sha256.txt`（校验值）、`build-info.json`（版本/来源元数据）、`release-notes.md`（Release 正文） |
-| Release 标签 | `postgres-<version>`（如 `postgres-18.6`）；另有常青别名 `postgres-latest`（资产名固定 `postgres-setup-x64.exe`，README 下载链接指向它） |
+| Release 标签 | `postgres-<version>`（如 `postgres-19.0`）；另有常青别名 `postgres-latest`（资产名固定 `postgres-setup-x64.exe`，README 下载链接指向它，每次构建原地覆盖，当前指向 `19.0`） |
 | 规格 | EDB 官方 `postgresql-<version>-<rev>-windows-x64-binaries.zip` 解压树（拍平 `pgsql\` 根目录）· x64 · 命令行/扩展开发用途 |
 | 默认安装目录 | `C:\pf\postgres-<major>`（安装向导中可修改，**只带主版本号后缀**：minor 升级替换同一实例、沿用同一 `data\`） |
 | 安装后命令 | `psql`、`pg_ctl`、`initdb`、`pg_dump`、`pg_restore`、`createdb` 等（安装目录的 `bin` 强制加入系统 PATH）；管理脚本 `pg-start`、`pg-stop`、`pg-restart`、`pg-status` 同处 `bin` |
@@ -36,8 +36,8 @@
 
 | 参数 | 说明 |
 | --- | --- |
-| `pg_version` | 精确版本 `<major>.<minor>`，如 `18.6`；留空则自动取官方 `versions.json` 中 supported 的最高主版本的最新 minor |
-| `pg_major` | 自动发现限定主版本，如 `18`（**要求 ≥ 17**，见 §6）；留空 = 最高 supported 主版本。`pg_version` 显式指定时此项被忽略 |
+| `pg_version` | 精确版本 `<major>.<minor>`，如 `19.0`；留空则自动取官方 `versions.json` 中 supported 的最高主版本的最新 minor |
+| `pg_major` | 自动发现限定主版本，如 `19`（**要求 ≥ 17**，见 §6）；留空 = 最高 supported 主版本。`pg_version` 显式指定时此项被忽略 |
 | `draft_release` | 勾选后 Release 以草稿形式发布，不打公开标签 |
 
 3. 构建完成后在 **Releases** 的 `postgres-<version>` 标签下载安装包；工作流同时上传同名 build artifact。该标签已有公开（非草稿）Release 时本次不重复发布、不覆盖既有资产。随后把本次安装包以固定资产名 `postgres-setup-x64.exe` 覆盖到常青别名 `postgres-latest`（勾选 `draft_release` 时不更新），README 的下载链接只指向它。
@@ -50,7 +50,7 @@
 - PATH（**必加，无安装选项**）：安装目录下的 **`bin`**（唯一一条目）加入**系统** PATH，保证新开命令行中 `psql` / `pg_ctl` / `pg-start` 等直接可用。
   - 安装时幂等追加（不重复、不动无关条目、顺带去空条目），并广播 `WM_SETTINGCHANGE`；
   - 卸载时精确移除该条目，其余 PATH 内容保留；已打开的旧命令行窗口需重开才能感知变化。
-- 安装器固定 `AppId`（`{{E4B7C1A9-2D58-4F31-8C6E-9A3F5B0D7E62}`），重复安装/升级替换同一安装实例；升级 minor（18.6 → 18.7）安装目录不变、`data\` 不受影响。
+- 安装器固定 `AppId`（`{{E4B7C1A9-2D58-4F31-8C6E-9A3F5B0D7E62}`），重复安装/升级替换同一安装实例；升级 minor（19.0 → 19.1）安装目录不变、`data\` 不受影响。
 - **不注册 Windows 服务**：PostgreSQL 服务需要非管理员服务账号（`pg_ctl register -U <user>`），与"安装器不做系统级安装、无重启依赖"的仓库约定冲突，因此启动永远是显式的 `pg-start`。需要开机自启的用户可在文档指引下手动注册。
 - **卸载保留 `data\`**：数据目录是运行期生成的用户数据，不在安装器的文件清单内，卸载不会删除；不需要时手动删除 `C:\pf\postgres-<major>\data`。
 - 需要图形客户端（pgAdmin）时请另行安装官方 pgAdmin：它占官方 zip 压缩体积的约 81%，属独立桌面工具，不在本包范围内。
@@ -119,16 +119,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\postgres\build.ps
 powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\postgres\build.ps1 -SkipCompile
 
 # 指定版本 / 限定主版本
-powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\postgres\build.ps1 -PgVersion 18.6
-powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\postgres\build.ps1 -PgMajor 18
+powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\postgres\build.ps1 -PgVersion 19.0
+powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\postgres\build.ps1 -PgMajor 19
 ```
 
 构建脚本参数：
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
-| `-PgVersion` | 空（自动发现） | 精确版本 `<major>.<minor>`，如 `18.6` |
-| `-PgMajor` | 空（最高 supported 主版本） | 自动发现限定主版本，如 `18`（要求 ≥ 17） |
+| `-PgVersion` | 空（自动发现） | 精确版本 `<major>.<minor>`，如 `19.0` |
+| `-PgMajor` | 空（最高 supported 主版本） | 自动发现限定主版本，如 `19`（要求 ≥ 17） |
 | `-BuildDir` | `<repo>\build` | 缓存/暂存/输出目录（postgres 暂存树在 `build\stage\postgres`，与其他环境隔离） |
 | `-SkipCompile` | 关 | 只组装不编译 |
 
@@ -148,7 +148,7 @@ ISCC 查找顺序：`ISCC` 环境变量 → `C:\Program Files (x86)\Inno Setup 6
 - **主版本下限 17**：确定性 UTF-8 排序依赖 PG 17 引入的 `builtin` locale provider（PG 16 及更早只有 libc/icu）。低于 17 时在下载前即报错终止，避免产出"行为随宿主 locale 变化"的包；组装期还会用 `initdb --help` 复核 `--builtin-locale` 确实存在。
 - 暂存目录（`build/stage/postgres`）根目录即安装后的 `C:\pf\postgres-<major>`，安装器只负责原样释放与 PATH 改写。官方 zip 内含单层 `pgsql\` 根目录，构建时拍平。
 - 下载缓存于 `build/cache`（按官方资产名命名，340 MB 的 zip 不会重复下载）；`vc_redist.x64.exe` 例外，每次重取（aka.ms 始终指向最新 14.x，缓存会静默钉住旧运行库）。
-- 组装完成后对真实解压树做**白名单断言**：关键文件（`bin\{postgres,initdb,pg_ctl,psql,pg_dump,pg_restore,pg_isready,pg_config,createdb}.exe`、`bin\libpq.dll`、`share\{postgresql.conf.sample,pg_hba.conf.sample}`、`share\timezone\Asia\Shanghai`、`include\server\postgres.h`）缺一即失败，避免上游布局变化导致"删多了"；ICU 库名带 ICU 主版本号（PG 18 为 `icuuc77`）故按 `icuuc*` / `icudt*` / `icuin*` 通配断言。EDB 的头文件是**扁平布局**：真实解压树为 `include\server\postgres.h`、`include\internal\`、`include\libpq\`，`include\` 下**没有** `postgresql\` 这一层（`pg_config --includedir-server` 也指向扁平目录）；Unix `make install` 才是 `$INCLUDEDIR/postgresql/...`。断言路径一律以真实解压树为准，哨兵文件用 `include\server\postgres.h`（照搬 Unix 布局会得到 `Required file missing after trimming`）。
+- 组装完成后对真实解压树做**白名单断言**：关键文件（`bin\{postgres,initdb,pg_ctl,psql,pg_dump,pg_restore,pg_isready,pg_config,createdb}.exe`、`bin\libpq.dll`、`share\{postgresql.conf.sample,pg_hba.conf.sample}`、`share\timezone\Asia\Shanghai`、`include\server\postgres.h`）缺一即失败，避免上游布局变化导致"删多了"；ICU 库名带 ICU 主版本号（PG 18 实测为 `icuuc77`，随上游 ICU 升级会变）故按 `icuuc*` / `icudt*` / `icuin*` 通配断言。EDB 的头文件是**扁平布局**：真实解压树为 `include\server\postgres.h`、`include\internal\`、`include\libpq\`，`include\` 下**没有** `postgresql\` 这一层（`pg_config --includedir-server` 也指向扁平目录）；Unix `make install` 才是 `$INCLUDEDIR/postgresql/...`。断言路径一律以真实解压树为准，哨兵文件用 `include\server\postgres.h`（照搬 Unix 布局会得到 `Required file missing after trimming`）。
 - 暂存树交给 ISCC 前断言**不含重解析点**（链接会让 `[Files]` 扫描绕环，报无行号的"系统找不到指定的路径"，见 [doc/lessons.md](lessons.md) §14）。
 - app-local 运行库：EDB zip 内没有 CRT DLL，构建期从官方 `vc_redist.x64.exe`（WiX `dark.exe` 解 Burn 包 + `msiexec /a` 解 MSI）提取 7 个 DLL 释放到 `bin\`，并断言版本为 `14.x`。构建机预装运行库会掩盖缺库问题，因此**必须靠文件存在性 + 版本断言**兜底。
 - 冒烟测试（强制门槛，失败即 `throw`，不产出坏包）：在 `build/cache/pgsmoke` 上用**非默认端口 55432** 跑完整闭环 `initdb` → `pg_ctl start -w` → `psql -U postgres -tAc "select version()"`（输出须含 `PostgreSQL <version>`）→ `pg_isready` → `pg_ctl stop -m fast -w`，并在 `finally` 中无条件回收（残留 postmaster 会锁住数据目录，导致后续构建清理失败）。

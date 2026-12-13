@@ -12,7 +12,7 @@
 
 | 路径 | 说明 |
 | --- | --- |
-| `.github/workflows/build-<name>.yml` | 各环境的构建工作流：`workflow_dispatch` 手动触发 + 每周错峰 `schedule` 定时（错峰表与 cron 见 §3.1），构建成功自动发 Release |
+| `.github/workflows/build-<name>.yml` | 各环境的构建工作流：`workflow_dispatch` 手动触发 + 每周错峰 `schedule` 定时（错峰表与 cron 见 [doc/schedule.md](doc/schedule.md)），构建成功自动发 Release |
 | `builders/<name>/build.ps1` | 构建脚本：版本发现 → 下载 → 暂存组装 → 冒烟测试 → 编译安装包 → 元数据/发布说明 |
 | `builders/<name>/setup.iss` | Inno Setup 安装器脚本（含随仓库自带的 `Languages/ChineseSimplified.isl`） |
 | `builders/opencv-shim/` | OpenCV shim 专用构建资产（无安装包）：便携 MinGW 引导 `setup-mingw.ps1`，`CMakeLists.txt` + `opencv_shim.cpp` + `build.ps1`（gnu 路线构建），由 `build-opencv-shim.yml` 调用；产物为裸 `opencv_shim.dll` artifact |
@@ -21,7 +21,7 @@
 | `scripts/get-pe-exports.ps1` | 产物判据工具：`Get-PeExportName -Path <pe>` 直读 PE 头部 `DataDirectory[0]` → `IMAGE_EXPORT_DIRECTORY` → `AddressOfNames` 返回导出名数组（PE32 / PE32+ 通吃，无外部工具、不加载目标 DLL）；供 `build-opencv-shim.yml` 的 gnu 单导出闸门替代脆弱的 `objdump -p` 文本解析（见 [doc/lessons.md](doc/lessons.md) §31） |
 | `scripts/publish-alias-release.ps1` | 常青别名发布器：`-Env/-Version/-AssetPath/-VersionedTag/-DisplayName`，把安装包另存为固定资产名 `<env>-setup-x64.exe`（并按该名生成 sha256）上传到固定 tag `<env>-latest`；已存在则 `gh release upload --clobber` + `gh release edit` 刷新说明，末尾断言资产确实存在（README 下载链接的稳定入口，见 §3.1） |
 | `scripts/test-release-published.ps1` | 带版本号 Release 的存在性判据：`gh release view <tag> --json isDraft`，非草稿即 `published=true` 写入 `GITHUB_OUTPUT`，供 workflow 跳过重复发布（草稿不计入，便于转正） |
-| `doc/` | 文档目录：各环境打包文档 `doc/<name>.md` 与 [经验教训](doc/lessons.md) |
+| `doc/` | 文档目录：各环境打包文档 `doc/<name>.md`、[定时构建排期](doc/schedule.md) 与 [经验教训](doc/lessons.md) |
 | `build/` | 本地构建工作目录（cache/stage/output），已 gitignore，**禁止提交** |
 
 > 新增环境 = 新增一组 `builders/<name>/` + workflow + `doc/<name>.md`，并在 README 打包清单登记一行。
@@ -30,21 +30,7 @@
 
 ### 3.1 构建与交付
 
-* **触发方式**：`workflow_dispatch` 手动 + 每周一次 `schedule` 定时，各环境错开到不同时间点。cron 一律用 **UTC** 表达，YAML 注释里标注对应的**北京时间**（UTC+8）；当前排期如下（同一环境的定时与手动构建由 `concurrency: group: build-<env>` + `cancel-in-progress: false` 串行，避免互相覆盖 `build/stage` 与常青别名资产）：
-
-  | 环境 | cron（UTC） | 北京时间 |
-  | --- | --- | --- |
-  | php | `0 18 * * 0` | 周一 02:00 |
-  | pnpm | `0 6 * * 1` | 周一 14:00 |
-  | git | `0 18 * * 1` | 周二 02:00 |
-  | pwsh | `0 18 * * 2` | 周三 02:00 |
-  | node | `0 18 * * 3` | 周四 02:00 |
-  | rust | `0 18 * * 4` | 周五 02:00 |
-  | postgres | `0 18 * * 5` | 周六 02:00 |
-  | chromium | `0 6 * * 6` | 周六 14:00 |
-  | python | `0 18 * * 6` | 周日 02:00 |
-  | notepad3 | `0 6 * * 0` | 周日 14:00 |
-
+* **触发方式**：`workflow_dispatch` 手动 + 每周一次 `schedule` 定时，各环境错开到不同时间点。cron 一律用 **UTC** 表达，YAML 注释里标注对应的**北京时间**（UTC+8）；**当前排期表（各环境 cron 与北京时间对照）唯一维护在 [doc/schedule.md](doc/schedule.md) §1**，改 cron 必须同步该表。同一环境的定时与手动构建由 `concurrency: group: build-<env>` + `cancel-in-progress: false` 串行，避免互相覆盖 `build/stage` 与常青别名资产。
 * **定时触发的输入必须留空即安全**：`schedule` 不携带 inputs（`inputs.*` 为空而非 input 的 `default`），所有 input 必须 `required: false`，且空值要落到"自动发现官方最新版本"的路径；会锁死旧版本或产生非预期行为的默认值须改成安全回落（如 PHP 的 `nilpack_version` 空值回落 `0.2`）。
 * **GitHub schedule 的运维事实**：定时只在**默认分支**的 workflow 文件上生效；仓库连续 **60 天无提交活动**后，schedule 会被 GitHub **自动停用**（重新有提交/手动触发后才会恢复）。
 * **版本不硬编码**：补丁版本运行时从官方目录列表解析；解析为空立即终止报错，不猜测 URL。workflow 保留手动指定版本的输入框。

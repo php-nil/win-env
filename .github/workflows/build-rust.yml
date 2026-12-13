@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       rust_version:
-        description: 'Exact Rust version without leading "v", e.g. 1.99.1. Leave empty for the latest stable release in the official channel TOML.'
+        description: 'Exact Rust version without leading "v", e.g. 1.100.1. Leave empty for the latest stable release in the official channel TOML.'
         required: false
         default: ''
       draft_release:

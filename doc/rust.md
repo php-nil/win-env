@@ -15,12 +15,12 @@
 
 | 项 | 值 |
 | --- | --- |
-| 产物文件 | `rust-<version>-msvc-setup-x64.exe`（LZMA2 固实压缩 + 128 MB 字典；1.99.1 官方默认组件归档合计 265.6 MiB / 278.5 MB，暂存树 2,021,339,090 字节 / 1.88 GiB，实测安装包 188,604,563 字节 / 179.9 MiB） |
+| 产物文件 | `rust-<version>-msvc-setup-x64.exe`（LZMA2 固实压缩 + 128 MB 字典；2026-12 实测 1.100.1：安装包 202,801,986 字节 / 193.4 MiB。更早的 1.99.1 实测：官方默认组件归档合计 265.6 MiB / 278.5 MB、暂存树 2,021,339,090 字节 / 1.88 GiB、安装包 179.9 MiB——体积随组件增减浮动） |
 | 附带文件 | `*.exe.sha256.txt`（校验值）、`build-info.json`（版本/来源元数据）、`release-notes.md`（Release 正文） |
-| Release 标签 | `rust-<version>-msvc`；另有常青别名 `rust-latest`（资产名固定 `rust-setup-x64.exe`，README 下载链接指向它） |
-| 规格 | 官方 Rust **`default` profile** 全部组件（`rustc` / `cargo` / `rust-std` / `rust-docs` / `rustfmt-preview` / `clippy-preview`）· x86_64-pc-windows-msvc · stable channel |
+| Release 标签 | `rust-<version>-msvc`；另有常青别名 `rust-latest`（资产名固定 `rust-setup-x64.exe`，README 下载链接指向它，每次构建原地覆盖，当前指向 `1.100.1`） |
+| 规格 | 官方 Rust **`default` profile** 全部组件（`rustc` / `cargo` / `rust-std` / `rust-docs` / `rustfmt-preview` / `clippy-preview`）**外加 `rust-analyzer-preview`**（官方 `default` 不含它，但开发环境需要语言服务，见 §6）· x86_64-pc-windows-msvc · stable channel |
 | 默认安装目录 | `C:\pf\rust`（安装向导中可修改，**不带版本号后缀**） |
-| 安装后命令 | `rustc`、`cargo`、`rustfmt`、`cargo fmt`、`cargo clippy`（安装目录的 `bin` 加入系统 PATH，`%USERPROFILE%\.cargo\bin` 加入用户 PATH，新开命令行即可用） |
+| 安装后命令 | `rustc`、`cargo`、`rustfmt`、`cargo fmt`、`cargo clippy`、`rust-analyzer`（安装目录的 `bin` 加入系统 PATH，`%USERPROFILE%\.cargo\bin` 加入用户 PATH，新开命令行即可用） |
 | 运行时依赖 | 无（免 Visual Studio：无系统 MSVC 工具链时用内置 LLD 链接器 + 经 xwin 提取的 Windows SDK / CRT 兜底；系统已有 VS C++ 工具 + SDK 时走官方默认） |
 | 权限 | 需要管理员（在 C 盘根目录创建文件夹、改写系统 PATH、写系统级环境） |
 | 卸载 | 控制面板 / 安装目录下 `unins000.exe`；文件、系统/用户 PATH 条目与 `%USERPROFILE%\.cargo\config.toml` 中的目标段一并清理（用户 PATH 条目仅在由本安装器新增时回收） |
@@ -34,7 +34,7 @@
 
 | 参数 | 说明 |
 | --- | --- |
-| `rust_version` | 不带 `v` 的精确版本号，如 `1.99.1`；留空则从官方 `channel-rust-stable.toml` 取最新 stable |
+| `rust_version` | 不带 `v` 的精确版本号，如 `1.100.1`；留空则从官方 `channel-rust-stable.toml` 取最新 stable |
 | `draft_release` | 勾选后 Release 以草稿形式发布，不打公开标签 |
 
 3. 构建完成后在 **Releases** 的 `rust-<version>-msvc` 标签下载安装包；工作流同时上传同名 build artifact。该标签已有公开（非草稿）Release 时本次不重复发布、不覆盖既有资产。随后把本次安装包以固定资产名 `rust-setup-x64.exe` 覆盖到常青别名 `rust-latest`（勾选 `draft_release` 时不更新），README 的下载链接只指向它。
@@ -88,14 +88,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\rust\build.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\rust\build.ps1 -SkipCompile
 
 # 指定版本
-powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\rust\build.ps1 -RustVersion 1.99.1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\rust\build.ps1 -RustVersion 1.100.1
 ```
 
 构建脚本参数：
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
-| `-RustVersion` | 空（自动发现） | 不带 `v` 的精确版本号，如 `1.99.1` |
+| `-RustVersion` | 空（自动发现） | 不带 `v` 的精确版本号，如 `1.100.1` |
 | `-BuildDir` | `<repo>\build` | 缓存/暂存/输出目录（rust 暂存树在 `build\stage\rust`，与其他环境隔离） |
 | `-SkipCompile` | 关 | 只组装不编译 |
 
@@ -114,7 +114,7 @@ ISCC 查找顺序：`ISCC` 环境变量 → `C:\Program Files (x86)\Inno Setup 6
 - **钉版本不再拼 URL**：`channel-rust-stable.toml` 只描述**当前** stable 的 URL 与日期目录，拿它 + 旧版本号重建 URL 必然 404（旧代码正是如此）。现在指定 `-RustVersion X.Y.Z` 且与 stable 不同时，改为读取该版本自己的 `https://static.rust-lang.org/dist/channel-rust-X.Y.Z.toml`（每个已发布版本都有，内容不可变），其中的 URL、日期目录与 SHA-256 一次到位；文件不存在或版本号不符立即报错。
 - **下载完整性校验（强制）**：channel TOML 的每个 per-target 节都带 `hash = "<sha256>"`，`Download-File` 对**缓存命中**与**每次新下载**都做 SHA-256 校验，不一致/为空即删除重试（最多 3 次）。这堵住了"上次中断留下半截文件 → 后续每次构建都复用坏包"的静默失败；xwin 资产则取其同名 `.sha256` 资产（GitHub Release 提供）校验。
 - **组件名 ≠ 归档文件名**：channel 中 rustfmt / clippy 的组件名是 `rustfmt-preview` / `clippy-preview`，归档文件名却是 `rustfmt-<ver>-<target>.tar.gz` / `clippy-<ver>-<target>.tar.gz`（无 `-preview`）。现在**不再由组件名拼 URL**（URL 直接来自 channel TOML，`FileStem` 已删除），组件名只用于取 URL/哈希与匹配内层合并目录。实测内部布局：`rustfmt-preview/` 含 `bin\rustfmt.exe`、`bin\cargo-fmt.exe`，`clippy-preview/` 含 `bin\clippy-driver.exe`、`bin\cargo-clippy.exe`，`rust-docs/` 含 `share\doc\rust\html\`；三者的可执行文件都落在 `bin\`，与 `cargo.exe` 同处加入系统 PATH 的目录。
-- **官方 `default` profile 一个不少**：`[profiles] default = ["rustc", "cargo", "rust-std", "rust-mingw", "rust-docs", "rustfmt-preview", "clippy-preview"]`。其中 `rust-mingw` 在 channel 里**没有** `x86_64-pc-windows-msvc` 的 per-target 节（只有 gnu/gnullvm），rustup 在 MSVC 主机上同样装不上，故本包也不包含；`rust-docs` 有该节且属默认组件，此前漏装，现已补齐（离线文档落在 `share\doc\rust\html`），构建后强制断言该目录存在。
+- **官方 `default` profile 一个不少**：`[profiles] default = ["rustc", "cargo", "rust-std", "rust-mingw", "rust-docs", "rustfmt-preview", "clippy-preview"]`。其中 `rust-mingw` 在 channel 里**没有** `x86_64-pc-windows-msvc` 的 per-target 节（只有 gnu/gnullvm），rustup 在 MSVC 主机上同样装不上，故本包也不包含；`rust-docs` 有该节且属默认组件，此前漏装，现已补齐（离线文档落在 `share\doc\rust\html`），构建后强制断言该目录存在。**外加 `rust-analyzer-preview`**：它不在官方 `default` profile（属 `complete`），但这是开发环境——缺了它 VS Code / Qoder 的 Rust 语言服务直接不可用、用户还得自己找匹配版本的二进制；该组件对每个受支持目标都有发布，合并后断言 `bin\rust-analyzer.exe` 存在并真实启动验证（见 §6 冒烟第 8 条）。
 - **只删确定无用的 PDB**：rustc 组件带 `gcc-ld\{ld.lld,ld64.lld,wasm-ld}.pdb` 与 `bin\wasm-component-ld.pdb`，这几个 flavor 本包永远不会调用（只跑 COFF/link flavor，且没有 rustup 就无法产出 ELF/Mach-O/wasm），组装阶段删除（1.99.1 为 4 个文件、19,906,560 字节 = 18.98 MiB 未压缩）。`rustc` / `rustdoc` / `lld-link` 的 PDB 与其余官方文件**全部保留**，ICE 回溯与链接器调试不受影响。
 - **LLD 必须指向 `rust-lld.exe`，不能指向 `gcc-ld\lld-link.exe`（致命，CI 实测）**：rustc 会**按链接器文件名识别 LLD**，并自动在命令行最前面加 `-flavor link`；`gcc-ld\lld-link.exe` 包装器又会追加一份自己的 `-flavor link`，于是 `rust-lld` 收到两份——第一份被通用驱动消费后，第二份连同裸词 `link` 一起被转发给已选定的 COFF 驱动，得到 `rust-lld: warning: ignoring unknown argument '-flavor'` + `error: could not open 'link': no such file or directory; did you mean '/link'`，**任何 cargo 构建都链不上**（实测 `workflow_dispatch` run `42483684688` 即因此失败）。改为 `linker` 直接指向 `rust-lld.exe`（通用驱动从 `argv[1]` 正确消费 `-flavor link`）后本地复现即消失，仅剩"本机缺 SDK 库"的预期报错。构建期冒烟、`setup.iss` 兜底 config 与 `SdkLldPath` 三处必须一致。
 - **LLD 不额外下载**：rustc 组件已内置 `rust-lld` 与其 `gcc-ld` per-flavor 包装器，无需任何额外下载；同样因为上面的 `-flavor` 冲突，也不要把包装器搬到 `bin\` 或另行改名（包装器按自身文件名分派，改名会报 `lld-wrapper: executable has unexpected name`）。此前从 LLVM Release 下载并解压 `lld-link.exe` 的做法已移除。
@@ -135,6 +135,7 @@ ISCC 查找顺序：`ISCC` 环境变量 → `C:\Program Files (x86)\Inno Setup 6
      - 构建出的 exe 必须**实际运行**并以 0 退出、输出 `ifaces=<n>`。
   6. 暂存 `bin\rustfmt.exe --version` 退出码必须为 0，且 `bin\rustfmt.exe`、`bin\cargo-fmt.exe`、`bin\cargo-clippy.exe`、`bin\clippy-driver.exe` 四个文件必须存在（合并布局错误在此提前暴露）。
   7. 在冒烟 crate 上真实执行 `cargo fmt --check` 与 `cargo clippy`：前者证明 `cargo-fmt` 能经 PATH 被 cargo 解析且代码通过格式检查，后者证明 clippy 能真实 lint 该 crate。任一失败即 throw。
+  8. 暂存 `bin\rust-analyzer.exe` 必须存在且能真实启动（编辑器按绝对路径调起它，退出码非 0 即 throw）。
 - **本地安装闭环验证**：静默安装到**非默认目录** → 用注册表 Machine+User PATH 拼出新进程环境验证裸命令 `rustc` / `cargo` → 按本机环境核对 cargo 配置（无系统 MSVC 工具链时 `%USERPROFILE%\.cargo\config.toml` 应出现指向实际安装目录的目标段；有则不应出现本段）→ 核对 `HKCU\Environment` 的 `Path` 是否含 `%USERPROFILE%\.cargo\bin` → 静默卸载 → 确认文件、系统 PATH 条目、本安装器新增的用户 PATH 条目与 config 目标段都消失。
 
 ## 7. 已知限制

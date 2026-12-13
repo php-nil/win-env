@@ -13,15 +13,17 @@
 
 | 项 | 值 |
 | --- | --- |
-| 产物文件 | `node-<version>-setup-x64.exe`（约 25.4 MiB，LZMA2 固实压缩 + 128 MB 字典，2026-10 实测 24.21.0） |
+| 产物文件 | `node-<version>-setup-x64.exe`（约 27.9 MiB，LZMA2 固实压缩 + 128 MB 字典，2026-12 实测 26.15.0） |
 | 附带文件 | `*.exe.sha256.txt`（校验值）、`build-info.json`（版本/来源元数据）、`release-notes.md`（Release 正文） |
-| Release 标签 | `node-<version>`；另有常青别名 `node-latest`（资产名固定 `node-setup-x64.exe`，README 下载链接指向它） |
-| 规格 | 官方 `node-v<version>-win-x64.zip` 完整解压树 · x64 · LTS（当前线 Krypton） |
+| Release 标签 | `node-<version>`；另有常青别名 `node-latest`（资产名固定 `node-setup-x64.exe`，README 下载链接指向它，每次构建原地覆盖，当前指向 `26.15.0`） |
+| 规格 | 官方 `node-v<version>-win-x64.zip` 完整解压树 · x64 · LTS（当前线 Lithium） |
 | 默认安装目录 | `C:\pf\node`（安装向导中可修改，**不带版本号后缀**） |
 | 安装后命令 | `node`、`npm`、`npx`（安装目录强制加入系统 PATH，新开命令行即可用；corepack 随包提供） |
 | 运行时依赖 | 无 |
 | 权限 | 需要管理员（在 C 盘根目录创建文件夹并改写系统 PATH，安装器内置 UAC 提权） |
 | 卸载 | 控制面板 / 安装目录下 `unins000.exe`，完整卸载 |
+
+> **常青别名与带版本号发布的分工**：`node-latest` 里的 `node-setup-x64.exe` **每次构建原地覆盖**，旧版本（如 24.x）的字节内容无法再从这个固定 URL 取得；每个版本首次构建时另建 `node-<version>` Release，资产名自带版本号、**重跑不覆盖既有资产**，所以历史版本（如 `node-24.22.1`）永久可下载。要留旧版本请走带版本号 Release，不要用 `-latest` 链接。
 
 ## 2. 触发构建（GitHub Actions）
 
@@ -32,8 +34,8 @@
 
 | 参数 | 说明 |
 | --- | --- |
-| `node_version` | 不带 `v` 的精确版本号，如 `24.21.0`；留空则自动取官方 dist 索引中最新的 LTS 版本 |
-| `major_track` | 自动发现限定主版本轨道，如 `24`；留空 = 任意 LTS 轨道取最新。`node_version` 显式指定时此项被忽略 |
+| `node_version` | 不带 `v` 的精确版本号，如 `26.15.0`；留空则自动取官方 dist 索引中最新的 LTS 版本 |
+| `major_track` | 自动发现限定主版本轨道，如 `26`；留空 = 任意 LTS 轨道取最新。`node_version` 显式指定时此项被忽略 |
 | `draft_release` | 勾选后 Release 以草稿形式发布，不打公开标签 |
 
 3. 构建完成后在 **Releases** 的 `node-<version>` 标签下载安装包；工作流同时上传同名 build artifact。该标签已有公开（非草稿）Release 时本次不重复发布、不覆盖既有资产。随后把本次安装包以固定资产名 `node-setup-x64.exe` 覆盖到常青别名 `node-latest`（勾选 `draft_release` 时不更新），README 的下载链接只指向它。
@@ -70,16 +72,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\node\build.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\node\build.ps1 -SkipCompile
 
 # 指定版本 / 限定轨道
-powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\node\build.ps1 -NodeVersion 24.21.0
-powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\node\build.ps1 -MajorTrack 24
+powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\node\build.ps1 -NodeVersion 26.15.0
+powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\node\build.ps1 -MajorTrack 26
 ```
 
 构建脚本参数：
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
-| `-NodeVersion` | 空（自动发现） | 不带 `v` 的精确版本号，如 `24.21.0` |
-| `-MajorTrack` | 空（任意 LTS 轨道） | 自动发现限定主版本轨道，如 `24` |
+| `-NodeVersion` | 空（自动发现） | 不带 `v` 的精确版本号，如 `26.15.0` |
+| `-MajorTrack` | 空（任意 LTS 轨道） | 自动发现限定主版本轨道，如 `26` |
 | `-BuildDir` | `<repo>\build` | 缓存/暂存/输出目录（node 暂存树在 `build\stage\node`，与其他环境隔离） |
 | `-SkipCompile` | 关 | 只组装不编译 |
 

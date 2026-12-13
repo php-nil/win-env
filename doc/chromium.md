@@ -13,9 +13,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| 产物文件 | `chromium-<tag>-setup-x64.exe`（约 131.9 MiB，LZMA2 固实压缩 + 128 MB 字典，tag 形如 `155.0.8059.39-1.1`；暂存树约 420.5 MB，2026-10 实测 155.0.8059.39-1.1） |
+| 产物文件 | `chromium-<tag>-setup-x64.exe`（约 136.7 MiB，LZMA2 固实压缩 + 128 MB 字典，tag 形如 `159.0.8154.58-1.1`；2026-12 实测 159.0.8154.58-1.1；暂存树约 420.5 MB（155.x 实测）） |
 | 附带文件 | `*.exe.sha256.txt`（校验值）、`build-info.json`（版本/来源元数据）、`release-notes.md`（Release 正文） |
-| Release 标签 | `chromium-<tag>`；另有常青别名 `chromium-latest`（资产名固定 `chromium-setup-x64.exe`，README 下载链接指向它） |
+| Release 标签 | `chromium-<tag>`；另有常青别名 `chromium-latest`（资产名固定 `chromium-setup-x64.exe`，README 下载链接指向它，每次构建原地覆盖，当前指向 `159.0.8154.58-1.1`） |
 | 规格 | 官方 `ungoogled-chromium_<tag>_windows_x64.zip` 完整解压树 · x64 · 便携版（Chromium + ungoogled 补丁） |
 | 默认安装目录 | `C:\pf\chromium`（安装向导中可修改，**不带版本号后缀**） |
 | 安装后命令 | `chrome`（安装目录强制加入系统 PATH，新开命令行即可用） |
@@ -33,7 +33,7 @@
 
 | 参数 | 说明 |
 | --- | --- |
-| `chromium_version` | 精确的发布 tag，如 `155.0.8059.39-1.1`（上游 Chromium 版本 + ungoogled 构建修订号）；留空则自动取最新一个携带 x64 便携 zip 的稳定 Release |
+| `chromium_version` | 精确的发布 tag，如 `159.0.8154.58-1.1`（上游 Chromium 版本 + ungoogled 构建修订号）；留空则自动取最新一个携带 x64 便携 zip 的稳定 Release |
 | `mirror_base` | 可选 GitHub-release 镜像基址，同时用于版本发现与下载，如 `https://mirrors.ustc.edu.cn/github-release/ungoogled-software/ungoogled-chromium-windows`（国内速度快）；留空走官方 GitHub 端点 |
 | `draft_release` | 勾选后 Release 以草稿形式发布，不打公开标签 |
 
@@ -50,7 +50,7 @@
   - 卸载时精确移除该条目，其余 PATH 内容保留；已打开的旧命令行窗口需重开才能感知变化。
 - 安装器固定 `AppId`（`{{9C4E7A13-6B2D-4F85-8E71-3A5C0D9B2F46}`），重复安装/升级替换同一安装实例。
 - **用户数据不在安装目录**：浏览器配置与缓存默认位于 `%LOCALAPPDATA%\Chromium\User Data`（与官方 Chromium 一致的默认行为），不由本安装器管理；卸载本包不清除这些用户数据，重装后仍可用。若需便携模式（配置随安装目录走），自行给 `chrome.exe` 加 `--user-data-dir` 参数启动。
-- 版本号含非数字 token（`-1.1` 修订后缀）：`VersionInfoVersion` 用去后缀的纯数字版 `155.0.8059.39`，显示字符串（`AppVerName`、卸载显示名等）保留完整 tag（见 [lessons.md §7](lessons.md)）。
+- 版本号含非数字 token（`-1.1` 修订后缀）：`VersionInfoVersion` 用去后缀的纯数字版 `159.0.8154.58`，显示字符串（`AppVerName`、卸载显示名等）保留完整 tag（见 [lessons.md §7](lessons.md)）。
 
 ## 4. 组件来源（官方渠道）
 
@@ -80,14 +80,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\chromium\build.ps
   -MirrorBase 'https://mirrors.ustc.edu.cn/github-release/ungoogled-software/ungoogled-chromium-windows'
 
 # 只做下载与组装，不编译安装包（无需 Inno Setup，产物在 build\stage\chromium）
-powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\chromium\build.ps1 -SkipCompile -ChromiumVersion 155.0.8059.39-1.1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\builders\chromium\build.ps1 -SkipCompile -ChromiumVersion 159.0.8154.58-1.1
 ```
 
 构建脚本参数：
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
-| `-ChromiumVersion` | 空（自动发现） | 精确发布 tag，如 `155.0.8059.39-1.1` |
+| `-ChromiumVersion` | 空（自动发现） | 精确发布 tag，如 `159.0.8154.58-1.1` |
 | `-MirrorBase` | 空（官方 GitHub） | 可选的 GitHub-release 镜像基址，同时用于发现与下载 |
 | `-BuildDir` | `<repo>\build` | 缓存/暂存/输出目录（chromium 暂存树在 `build\stage\chromium`，与其他环境隔离） |
 | `-SkipCompile` | 关 | 只组装不编译 |
@@ -107,7 +107,7 @@ ISCC 查找顺序：`ISCC` 环境变量 → `C:\Program Files (x86)\Inno Setup 6
 - 暂存目录（`build/stage/chromium`）根目录即安装后的 `C:\pf\chromium`，安装器只负责原样释放 + PATH 改写 + 桌面快捷方式。官方 zip 内含单层 `ungoogled-chromium_<tag>_windows_x64\` 根目录，构建时拍平；顶层若不止一个目录则直接报错（上游布局变更）。
 - 下载缓存于 `build/cache`（按官方资产名命名，约 190 MB），重复构建不重复下载；下载失败自动重试 3 次；镜像的 Cookie 挑战在下载助手内自动化解。
 - 组装完成有强制冒烟测试（暂存树内**绝对路径**调用，避免误用机器上其他浏览器）：
-  1. **PE 版本断言**：`chrome.exe` 的 `FileVersion` 必须等于 tag 去掉 `-<修订>` 后的 Chromium 版本（如 `155.0.8059.39`）。`chrome.exe` 是 GUI 子系统程序，`--version` 不打印任何输出、也无退出码，故以嵌入的 PE 版本为准。
+  1. **PE 版本断言**：`chrome.exe` 的 `FileVersion` 必须等于 tag 去掉 `-<修订>` 后的 Chromium 版本（如 `159.0.8154.58`）。`chrome.exe` 是 GUI 子系统程序，`--version` 不打印任何输出、也无退出码，故以嵌入的 PE 版本为准。
   2. **真实无头启动**：`chrome.exe --headless=new --dump-dom` 渲染一个带标记的 `data:` 页面，必须在 90 s 内退出且 stdout 命中标记——这能证明 `chrome.dll`、`.pak` 资源与 V8 快照确实加载成功，截断/错配的载荷会在此失败而不是在用户桌面。
   3. 关键文件存在性断言（`chrome.dll`、`resources.pak`、`icudtl.dat`、`locales\en-US.pak`、`locales\zh-CN.pak` 等）。
 - 交付 ISCC 前清理暂存树内所有重解析点（见 [lessons.md §14](lessons.md)）。

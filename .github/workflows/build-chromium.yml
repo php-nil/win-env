@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       chromium_version:
-        description: 'Exact ungoogled-chromium-windows release tag, e.g. 155.0.8059.39-1.1 (Chromium version + ungoogled revision). Leave empty for the newest release carrying the x64 portable zip.'
+        description: 'Exact ungoogled-chromium-windows release tag, e.g. 159.0.8154.58-1.1 (Chromium version + ungoogled revision). Leave empty for the newest release carrying the x64 portable zip.'
         required: false
         default: ''
       mirror_base:

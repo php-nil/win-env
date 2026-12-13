@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       node_version:
-        description: 'Exact Node.js version without leading "v", e.g. 24.21.0. Leave empty for the latest LTS release in the official nodejs.org/dist index.'
+        description: 'Exact Node.js version without leading "v", e.g. 26.15.0. Leave empty for the latest LTS release in the official nodejs.org/dist index.'
         required: false
         default: ''
       major_track:
-        description: 'Major version track for auto-discovery, e.g. 24. Leave empty for any LTS track. Ignored when node_version is set.'
+        description: 'Major version track for auto-discovery, e.g. 26. Leave empty for any LTS track. Ignored when node_version is set.'
         required: false
         default: ''
       draft_release:

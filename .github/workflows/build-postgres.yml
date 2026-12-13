@@ -7,11 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       pg_version:
-        description: 'Exact PostgreSQL version as <major>.<minor>, e.g. 18.6. Leave empty for the latest supported major in the official postgresql.org versions.json.'
+        description: 'Exact PostgreSQL version as <major>.<minor>, e.g. 19.0. Leave empty for the latest supported major in the official postgresql.org versions.json.'
         required: false
         default: ''
       pg_major:
-        description: 'Major version track for auto-discovery, e.g. 18 (>= 17 required). Leave empty for the highest supported major. Ignored when pg_version is set.'
+        description: 'Major version track for auto-discovery, e.g. 19 (>= 17 required). Leave empty for the highest supported major. Ignored when pg_version is set.'
         required: false
         default: ''
       draft_release:
