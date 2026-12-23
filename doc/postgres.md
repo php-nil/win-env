@@ -9,7 +9,7 @@
 | `Languages/ChineseSimplified.isl` | 安装向导简体中文语言包（官方 Inno Setup 安装包不含此文件，必须随仓库携带） |
 | `setup.ico` | 安装器图标（官方 Windows 二进制无内嵌图标资源，取自 postgresql.org 官方品牌图形 `elephant.png` 生成，含 16–256 px 共 6 帧） |
 
-> **管理脚本（`pg-start` / `pg-stop` / `pg-restart` / `pg-status`）不是独立仓库文件**：它们是 `build.ps1` 在组装阶段生成的，写入暂存树的 `bin\`，因此"暂存目录即安装目录"的契约不破，安装器无需额外处理。修改脚本内容 = 修改 `build.ps1` 里的模板。
+> **管理脚本（`pg-start` / `pg-stop` / `pg-restart` / `pg-status` / `pg-service-install` / `pg-service-uninstall`）不是独立仓库文件**：它们是 `build.ps1` 在组装阶段生成的，写入暂存树的 `bin\`，因此"暂存目录即安装目录"的契约不破，安装器无需额外处理。修改脚本内容 = 修改 `build.ps1` 里的模板。
 
 ## 1. 产物规格
 
@@ -20,11 +20,11 @@
 | Release 标签 | `postgres-<version>`（如 `postgres-19.0`）；另有常青别名 `postgres-latest`（资产名固定 `postgres-setup-x64.exe`，README 下载链接指向它，每次构建原地覆盖，当前指向 `19.0`） |
 | 规格 | EDB 官方 `postgresql-<version>-<rev>-windows-x64-binaries.zip` 解压树（拍平 `pgsql\` 根目录）· x64 · 命令行/扩展开发用途 |
 | 默认安装目录 | `C:\pf\postgres-<major>`（安装向导中可修改，**只带主版本号后缀**：minor 升级替换同一实例、沿用同一 `data\`） |
-| 安装后命令 | `psql`、`pg_ctl`、`initdb`、`pg_dump`、`pg_restore`、`createdb` 等（安装目录的 `bin` 强制加入系统 PATH）；管理脚本 `pg-start`、`pg-stop`、`pg-restart`、`pg-status` 同处 `bin` |
-| 数据目录 | `<安装目录>\data`，**首次 `pg-start` 时由 initdb 创建**，安装期不创建 |
+| 安装后命令 | `psql`、`pg_ctl`、`initdb`、`pg_dump`、`pg_restore`、`createdb` 等（安装目录的 `bin` 强制加入系统 PATH）；管理脚本 `pg-start`、`pg-stop`、`pg-restart`、`pg-status`、`pg-service-install`、`pg-service-uninstall` 同处 `bin` |
+| 数据目录 | `<安装目录>\data`，**首次 `pg-start` 或 `pg-service-install` 时由 initdb 创建**，安装期不创建 |
 | 运行时依赖 | 无（app-local 内置 VC++ 运行库 7 个 DLL） |
 | 权限 | 需要管理员（在 C 盘根目录创建文件夹并改写系统 PATH，安装器内置 UAC 提权） |
-| 不包含 | pgAdmin 4、StackBuilder、`doc\src` SGML 源码文档（见 §4 裁剪）；**不注册 Windows 服务、不随包创建数据目录** |
+| 不包含 | pgAdmin 4、StackBuilder、`doc\src` SGML 源码文档（见 §4 裁剪）；**安装器不自动注册 Windows 服务、不随包创建数据目录**（服务模式为可选：`pg-service-install`，见 §3.1） |
 | 卸载 | 控制面板 / 安装目录下 `unins000.exe`；删除安装文件与自身 PATH 条目，**`data\` 目录保留**（见 §3） |
 
 ## 2. 触发构建（GitHub Actions）
@@ -51,7 +51,7 @@
   - 安装时幂等追加（不重复、不动无关条目、顺带去空条目），并广播 `WM_SETTINGCHANGE`；
   - 卸载时精确移除该条目，其余 PATH 内容保留；已打开的旧命令行窗口需重开才能感知变化。
 - 安装器固定 `AppId`（`{{E4B7C1A9-2D58-4F31-8C6E-9A3F5B0D7E62}`），重复安装/升级替换同一安装实例；升级 minor（19.0 → 19.1）安装目录不变、`data\` 不受影响。
-- **不注册 Windows 服务**：PostgreSQL 服务需要非管理员服务账号（`pg_ctl register -U <user>`），与"安装器不做系统级安装、无重启依赖"的仓库约定冲突，因此启动永远是显式的 `pg-start`。需要开机自启的用户可在文档指引下手动注册。
+- **默认不注册 Windows 服务**：安装器只释放文件与改 PATH，启动默认是显式的 `pg-start`（PostgreSQL 服务需要非管理员服务账号，且数据目录按需创建，不适合作为安装期默认行为）。需要开机自启时执行一次 `pg-service-install`（可选，需管理员终端），卸载服务用 `pg-service-uninstall`；详见 §3.1。
 - **卸载保留 `data\`**：数据目录是运行期生成的用户数据，不在安装器的文件清单内，卸载不会删除；不需要时手动删除 `C:\pf\postgres-<major>\data`。
 - 需要图形客户端（pgAdmin）时请另行安装官方 pgAdmin：它占官方 zip 压缩体积的约 81%，属独立桌面工具，不在本包范围内。
 
@@ -63,6 +63,8 @@
 | `pg-stop [-m fast\|smart\|immediate]` | `pg_ctl status` 判定未运行 → 提示"未启动"并正常退出（不报错）；否则 `pg_ctl stop -w` |
 | `pg-restart` | 先 `pg-stop` 再 `pg-start`，端口 / 监听沿用 `data\win-env.env` 中记录的上次取值 |
 | `pg-status` | 打印安装目录、数据目录、端口、日志路径，并输出 `pg_ctl status` / `pg_isready` 结果（未初始化返回码 3） |
+| `pg-service-install [--name <服务名>] [--account <账号>] [--account-password <口令>] [--start-type auto\|demand]` | 需管理员终端。1) `data\PG_VERSION` 不存在 → 先按默认参数 `initdb`（与 `pg-start` 同一套：`postgres`/`postgres`、127.0.0.1:5432、builtin C.UTF-8），并写 `data\win-env.env`；2) 给数据目录授予服务账号完全控制（`icacls`，内置账号用 SID `*S-1-5-20` / `*S-1-5-19` 避免本地化名称问题）；3) 若检测到手动实例正在运行 → 提示先 `pg-stop` 并退出；4) 服务已存在则跳过注册（幂等），否则 `pg_ctl register -N <服务名> -D <data> -S <auto\|demand> -U <账号> -P <口令>`；5) `sc start` 启动并轮询 `pg_isready` 确认可用（约 60 秒超时）。默认服务名 `postgresql-<major>`、账号 `NT AUTHORITY\NetworkService`（无需口令）、启动类型 `auto`（开机自启） |
+| `pg-service-uninstall [--name <服务名>]` | 需管理员终端。服务未注册 → 提示并正常退出（返回 0）；运行中 → 先 `sc stop` 并等待 `STOPPED`（最多约 60 秒）；随后 `pg_ctl unregister -N <服务名>` 删除服务，**保留 `data\`** |
 
 要点：
 
@@ -70,7 +72,9 @@
 - **只用 `pg_ctl.exe` / `initdb.exe`，绝不直接运行 `postgres.exe`**：PostgreSQL 源码 `src/backend/main/main.c` 的 `check_root()` 直接 FATAL 退出（`Execution of PostgreSQL by a user with administrative permissions is not permitted`），它调 `src/port/win32security.c` 的 `pgwin32_is_admin()`：令牌含 Administrators **或 PowerUsers** 即判为管理员。`pg_ctl` / `initdb` 会以**受限令牌**重新执行 postmaster，因此**管理员/提权终端下也能正常工作**（CI runner 的管理员令牌同理；副作用是 `%APPDATA%` 等路径按安装用户解析），无需 `schtasks /ru` 委派这类绕行方案。
 - 首次启动的口令通过临时 `--pwfile`（`%TEMP%\pg-start-win-env.pw.tmp`）传给 `initdb`，成功后立即删除，不写入任何配置文件；默认 `postgres`，可用 `--password` 覆盖（批处理限制：口令请勿含 `& | < >` 等 shell 特殊字符）。
 - **`initdb` 要求 `-D` 目标目录"不存在或为空"**：目录已存在但不为空时直接报 `initdb: 错误: 目录 "…\data" 已存在，但不为空`（exit 1）；受控实验确认**空目录 exit 0、含任意 1 个文件的目录 exit 1**。因此 `pg-start` 在初始化前只创建空的 `data\`（口令临时文件放 `%TEMP%`），`data\logs\` 等一切运行期文件都在 `initdb` 成功之后才创建。早期版本先 `mkdir data\logs` 并把口令文件写进 `data\`，导致首次 `pg-start` 卡死；构建期冒烟用独立 scratch 目录、直接调 `initdb.exe`，没走管理脚本这段逻辑，故只有真机安装后跑 `pg-start` 才暴露——**管理脚本自身的逻辑必须在安装后的真实路径上验证**，不能只靠组装期冒烟。
-- 脚本按 UTF-8（无 BOM）+ `chcp 65001` 写入，中文提示在任意系统区域设置下都能正确显示（写入用 `[IO.File]::WriteAllText`，不用 `Out-File -Encoding utf8`）。
+- 脚本按 UTF-8（无 BOM）写入，中文提示在任意系统区域设置下都能正确显示（写入用 `[IO.File]::WriteAllText`，不用 `Out-File -Encoding utf8`）。**头部不能只在批处理中途 `chcp 65001`**：cmd 在批处理执行中切换代码页会把后续含多字节中文的行解析错位（长行被截断成"不是内部或外部命令"），因此六个脚本统一用纯 ASCII 守卫行 + `chcp 65001` + `"%ComSpec%" /c ""%~f0" %*"` 以新 cmd 进程（继承 CP 65001）重跑自身，正文才进入中文提示（见 [doc/lessons.md](lessons.md) §34）。`pg-restart` 调 `pg-stop`/`pg-start` 时沿用已设置的 `WIN_ENV_PG_UTF8=1` 守卫变量，不再重复重启进程。
+- 服务模式（已在本机实测，PG 18.6）：`pg_ctl register -U "NT AUTHORITY\NetworkService" -P ""` 可无提示注册（空口令被 SCM 接受），服务可执行路径为 `pg_ctl.exe runservice -N <服务名> -D <data> -w`；启动前必须给 `data\` 授予该账号完全控制（`icacls ... /grant "*S-1-5-20:(OI)(CI)F" /T`），否则 postmaster 无法写数据/日志。NetworkService 非管理员，满足 postgres 拒绝管理员令牌的限制；`LocalSystem` 不可用。服务运行期间 `pg_ctl stop -D <data>` 仍可停止 postmaster（服务状态随之变为 `STOPPED`），但服务不会自动重启；日常启停推荐 `sc start/stop` 或 `net start/stop`。
+- 多主版本并存：服务名默认带主版本号后缀（`postgresql-<major>`），不同主版本互不冲突；同一主版本 minor 升级沿用同一服务名与同一 `data\`。升级安装前应先停止服务（运行中的 `bin\` 文件会被占用），升级后 `pg-service-install` 幂等识别已存在服务并拉起。
 
 ### 3.2 默认集群参数
 
@@ -153,4 +157,5 @@ ISCC 查找顺序：`ISCC` 环境变量 → `C:\Program Files (x86)\Inno Setup 6
 - app-local 运行库：EDB zip 内没有 CRT DLL，构建期从官方 `vc_redist.x64.exe`（WiX `dark.exe` 解 Burn 包 + `msiexec /a` 解 MSI）提取 7 个 DLL 释放到 `bin\`，并断言版本为 `14.x`。构建机预装运行库会掩盖缺库问题，因此**必须靠文件存在性 + 版本断言**兜底。
 - 冒烟测试（强制门槛，失败即 `throw`，不产出坏包）：在 `build/cache/pgsmoke` 上用**非默认端口 55432** 跑完整闭环 `initdb` → `pg_ctl start -w` → `psql -U postgres -tAc "select version()"`（输出须含 `PostgreSQL <version>`）→ `pg_isready` → `pg_ctl stop -m fast -w`，并在 `finally` 中无条件回收（残留 postmaster 会锁住数据目录，导致后续构建清理失败）。
 - 管理脚本生成后立即做**编码断言**：不得带 BOM，且按 UTF-8 解码后必须能读回中文横幅（防止写出乱码脚本）。
+- 服务模式为 opt-in：安装器不写服务注册（避免安装期建库、默认口令落盘、升级锁文件、卸载删服务等系统级状态），由 `pg-service-install` / `pg-service-uninstall` 显式完成；服务名默认 `postgresql-<major>`，账号默认 `NT AUTHORITY\NetworkService`，数据目录 ACL 由脚本授予。`pg-service-install` 自动初始化与 `pg-start` 保持同一套默认参数与 `win-env.env` 约定。
 - 安装闭环验证（每次改动安装器必做，见 [AGENTS.md](../AGENTS.md) §3.6）：静默安装到**非默认目录** → 用注册表 Machine+User PATH 拼出新进程环境，以裸命令验证 `psql` / `pg-start` / `pg-stop` / `pg-status` 与 `select version()` → 静默卸载 → 确认文件与 PATH 条目都消失、`data\` 保留。本次交付**未在本机复跑该闭环**（属破坏性操作、本机未获授权），需由 CI 或人工验收；`initdb` 空目录这类只在安装后路径才暴露的坑见 §3.1 要点第 4 条。

@@ -311,6 +311,13 @@ if ($names.Count -ne 1 -or $names[0] -ne 'shim_match_template') {
 * **根因**：上游会在"基线版本"后追加自己的修订序号（PHP 的 `-N` re-spin、Chromium 的 `-1.1`、Git 的 `.windows.N`）。这类展示串既不能直接丢给 `[version]`（`System.Version` 只认点分数字），也不能直接塞进 Inno 的 `VersionInfoVersion`（只收最多四段纯数字，见 §7）。
 * **规则**：① 版本发现的正则要覆盖上游可能追加的后缀；② 排序键按"基线版本 + 数字后缀"生成（`8.5.12-1` → `[version]'8.5.12.1'`）；③ 用户可见的 tag / 产物名 / 说明保留上游写法，纯数字约束只作用于 `VersionInfoVersion`；④ 下游校验（白名单正则、`[version]` 转换）要同步放宽，否则手填的合法版本会被拒。PHP 的具体实现与实测见 [doc/php-8.5.md](php-8.5.md) §7.2。
 
+## 34. 批处理中途 `chcp 65001` 会让后续含中文的行解析错位
+
+* **现象（2026-12-23 实测，Windows 11 + 本仓库 postgres 管理脚本）**：UTF-8（无 BOM）的 `.bat` 若第 3 行写 `chcp 65001 >nul` 再输出中文，部分中文行会被截断成 `'中文测试' is not recognized as an internal or external command`（`pg-start.bat --help` 的用法行也复现）。错误位置与文件字节偏移/行长度相关，不是固定某一行；短脚本常"看起来正常"，长脚本必现。
+* **根因**：cmd.exe 读取批处理文件时按**进程启动时的代码页**解码并预读缓冲；在批处理执行中途 `chcp 65001` 后，已缓冲/后续行的字节-字符偏移错位，导致解析器从行中间开始执行。先在外部 `chcp 65001` 再启动 cmd（或新起一个继承 CP 65001 的 cmd 进程）则完全正常——实测 10 行中文全部正确。
+* **规则**：需要中文提示的 `.bat`（UTF-8 无 BOM）统一用"自重启"头部：纯 ASCII 守卫判断环境变量 → 设置守卫变量 → `chcp 65001 >nul` → `"%ComSpec%" /c ""%~f0" %*"` → `exit /b %ERRORLEVEL%` → `:utf8_ready`；正文从 `:utf8_ready` 之后才开始写中文。守卫行必须全是 ASCII，且 `exit /b %ERRORLEVEL%` 不要放进括号块（延迟展开会丢退出码）。被其他脚本 `call` 的脚本（如 `pg-restart` → `pg-stop`/`pg-start`）共用同一个守卫变量即可避免重复重启进程。
+* **落地**：`builders/postgres/build.ps1` 生成的 6 个 `.bat` 全部带该头部，实测 `--help`、自动 `initdb`、注册/启动、幂等重跑、`pg-restart`（嵌套 `call`）、`pg-service-uninstall` 中文输出与退出码均正常。
+
 ## 附录 A：已迁移条目索引
 
 下列条目绑定单一打包场景，正文已迁入对应环境文档（技术细节零丢失），编号保留于此以便既有引用"§N"仍可定位。**不得把这些编号复用给新条目。**

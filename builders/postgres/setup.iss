@@ -72,10 +72,10 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 ; the trimmed EDB payload: the installer only unpacks, it never downloads.
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
-; NOTE: the data directory ({app}\data) is created at first pg-start (initdb)
-; and is deliberately NOT listed here, so uninstalling keeps the user's
-; databases. No Windows service is registered either: starting PostgreSQL is
-; always an explicit pg-start.
+; NOTE: the data directory ({app}\data) is created at first pg-start or
+; pg-service-install (initdb) and is deliberately NOT listed here, so
+; uninstalling keeps the user's databases. The installer never registers a
+; Windows service; service mode is opt-in via pg-service-install in bin\.
 
 [Code]
 const
