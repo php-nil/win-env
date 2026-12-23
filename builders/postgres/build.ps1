@@ -419,9 +419,23 @@ if exist "%DATA%\PG_VERSION" goto running_check
 
 echo [pg-start] 首次启动：正在初始化数据目录（约 10-30 秒，请稍候）...
 echo [pg-start]   %DATA%
-rem initdb 要求目标目录"不存在或为空"：所以口令临时文件不能放进 data，
-rem logs 也要等 initdb 成功后再建（先建会让 data 非空，initdb 直接失败）。
-if not exist "%DATA%" mkdir "%DATA%"
+rem 不预先创建 data：initdb 对"不存在的目录"会自行创建；对"已存在的目录"会调用
+rem _chmod 收紧权限，在只读属性/exFAT/受限 ACL 卷上会报 Permission denied。
+rem 口令临时文件放 %TEMP%，logs 等 initdb 成功后再建。
+if exist "%DATA%" (
+  set "NONEMPTY="
+  for /f "delims=" %%F in ('dir /b /a "%DATA%" 2^>nul') do set "NONEMPTY=1"
+  if defined NONEMPTY (
+    echo [pg-start] 数据目录已存在但未初始化且非空：%DATA%
+    echo [pg-start] 请先清空或删除该目录后重试
+    exit /b 1
+  )
+  rmdir /s /q "%DATA%" >nul 2>&1
+  if exist "%DATA%" (
+    echo [pg-start] 无法清理未初始化的空数据目录：%DATA%
+    exit /b 1
+  )
+)
 set "PWFILE=%TEMP%\pg-start-win-env.pw.tmp"
 > "%PWFILE%" echo %PASSWORD%
 "%BIN%initdb.exe" -D "%DATA%" -U postgres -E UTF8 %PG_LOCALE_ARGS% --auth-host=scram-sha-256 --pwfile="%PWFILE%" -c listen_addresses=%LISTEN% -c port=%PORT% -c timezone=Asia/Shanghai -c log_timezone=Asia/Shanghai
@@ -429,6 +443,7 @@ set "RC=%ERRORLEVEL%"
 del /f /q "%PWFILE%" >nul 2>&1
 if not "%RC%"=="0" (
   echo [pg-start] initdb 初始化失败（退出码 %RC%），详见上方输出
+  echo [pg-start] 提示：数据目录所在卷需为 NTFS 且当前用户可写；exFAT/FAT32 不支持 ACL，请改装到 NTFS 卷
   exit /b %RC%
 )
 echo [pg-start] 数据目录初始化完成
@@ -650,9 +665,23 @@ if exist "%DATA%\PG_VERSION" goto have_data
 
 echo [pg-service-install] 数据目录尚未初始化：正在用默认参数初始化（约 10-30 秒，请稍候）...
 echo [pg-service-install]   %DATA%
-rem initdb 要求目标目录"不存在或为空"：口令临时文件放 %TEMP%，logs 等
-rem initdb 成功后再建（与 pg-start 的初始化流程保持一致）。
-if not exist "%DATA%" mkdir "%DATA%"
+rem 不预先创建 data：initdb 对"不存在的目录"会自行创建；对"已存在的目录"会调用
+rem _chmod 收紧权限，在只读属性/exFAT/受限 ACL 卷上会报 Permission denied。
+rem 口令临时文件放 %TEMP%，logs 等 initdb 成功后再建（与 pg-start 保持一致）。
+if exist "%DATA%" (
+  set "NONEMPTY="
+  for /f "delims=" %%F in ('dir /b /a "%DATA%" 2^>nul') do set "NONEMPTY=1"
+  if defined NONEMPTY (
+    echo [pg-service-install] 数据目录已存在但未初始化且非空：%DATA%
+    echo [pg-service-install] 请先清空或删除该目录后重试
+    exit /b 1
+  )
+  rmdir /s /q "%DATA%" >nul 2>&1
+  if exist "%DATA%" (
+    echo [pg-service-install] 无法清理未初始化的空数据目录：%DATA%
+    exit /b 1
+  )
+)
 set "PWFILE=%TEMP%\pg-service-install-win-env.pw.tmp"
 > "%PWFILE%" echo %PASSWORD%
 "%BIN%initdb.exe" -D "%DATA%" -U postgres -E UTF8 %PG_LOCALE_ARGS% --auth-host=scram-sha-256 --pwfile="%PWFILE%" -c listen_addresses=%LISTEN% -c port=%PORT% -c timezone=Asia/Shanghai -c log_timezone=Asia/Shanghai
@@ -660,6 +689,7 @@ set "RC=%ERRORLEVEL%"
 del /f /q "%PWFILE%" >nul 2>&1
 if not "%RC%"=="0" (
   echo [pg-service-install] initdb 初始化失败（退出码 %RC%），详见上方输出
+  echo [pg-service-install] 提示：数据目录所在卷需为 NTFS 且当前用户可写；exFAT/FAT32 不支持 ACL，请改装到 NTFS 卷
   exit /b %RC%
 )
 if not exist "%DATA%\logs" mkdir "%DATA%\logs"
